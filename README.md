@@ -22,6 +22,7 @@ Open this folder, let Gradle sync, then *Build > Build APK(s)*.
 1. Pair the Bluetooth speaker with the phone and connect it.
 2. Open Handmic and allow the microphone.
 3. Hold the button and speak. Release to stop.
+   To talk hands-free, keep holding and slide your finger up into the lock pill. The mic stays on until you tap the button once.
 4. Use the **Boost** switch (1x, 2x, 3x) if the phone mic sounds quiet. Speaker loudness follows the phone's media volume.
 
 ## Things to know
