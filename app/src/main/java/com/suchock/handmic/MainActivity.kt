@@ -46,6 +46,7 @@ class MainActivity : Activity() {
     private var engineOutputId = -1
     private var speaker: AudioDeviceInfo? = null
     private var talking = false
+    private var locked = false
     private var errorText: String? = null
     private var actionHandler: (() -> Unit)? = null
 
@@ -76,6 +77,7 @@ class MainActivity : Activity() {
         window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         audioManager.unregisterAudioDeviceCallback(deviceCallback)
         talking = false
+        locked = false
         stopEngine()
         mic.setLevel(0f)
     }
@@ -132,6 +134,7 @@ class MainActivity : Activity() {
     private fun handleError(message: String) {
         stopEngine()
         talking = false
+        locked = false
         errorText = message
         mic.setLevel(0f)
         render()
@@ -142,6 +145,7 @@ class MainActivity : Activity() {
         val sp = speaker
         if (!hasMicPermission() || sp == null) {
             talking = false
+            locked = false
             stopEngine()
         } else if (errorText == null && (engine == null || engineOutputId != sp.id)) {
             startEngine(sp)
@@ -169,8 +173,23 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun onHoldEnd() {
+    private fun onLock() {
         if (!talking) return
+        locked = true
+        mic.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+        render()
+    }
+
+    private fun onLockedTap() {
+        locked = false
+        talking = false
+        engine?.talking = false
+        mic.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+        render()
+    }
+
+    private fun onHoldEnd() {
+        if (!talking || locked) return
         talking = false
         engine?.talking = false
         mic.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
@@ -252,7 +271,7 @@ class MainActivity : Activity() {
                 speakerMeta.text = "Connected"
                 stateLabel.text = "Hold to talk"
                 stateLabel.setTextColor(Palette.TEXT)
-                hint.text = "Release to stop. Keep the phone a few steps from the speaker."
+                hint.text = "Hold and speak, or hold and slide up to lock the mic on"
                 mic.mode = MicButtonView.Mode.IDLE
             }
             UiState.LIVE -> {
@@ -261,8 +280,15 @@ class MainActivity : Activity() {
                 speakerMeta.text = "Live"
                 stateLabel.text = "Live"
                 stateLabel.setTextColor(Palette.ACCENT)
-                hint.text = "Release to stop"
-                mic.mode = MicButtonView.Mode.LIVE
+                if (locked) {
+                    speakerMeta.text = "Live, locked"
+                    stateLabel.text = "Locked"
+                    hint.text = "Speak freely. Tap the button to stop."
+                    mic.mode = MicButtonView.Mode.LOCKED
+                } else {
+                    hint.text = "Slide up to lock, or release to stop"
+                    mic.mode = MicButtonView.Mode.LIVE
+                }
             }
             UiState.ERROR -> {
                 dot.background = rounded(Palette.ERROR, 4)
@@ -394,10 +420,12 @@ class MainActivity : Activity() {
             contentDescription = "Hold to talk"
             onHoldStart = { this@MainActivity.onHoldStart() }
             onHoldEnd = { this@MainActivity.onHoldEnd() }
+            onLock = { this@MainActivity.onLock() }
+            onLockedTap = { this@MainActivity.onLockedTap() }
         }
         content.addView(
             mic,
-            LinearLayout.LayoutParams(dp(288), dp(288)).apply { gravity = Gravity.CENTER_HORIZONTAL }
+            LinearLayout.LayoutParams(dp(272), dp(336)).apply { gravity = Gravity.CENTER_HORIZONTAL }
         )
 
         stateLabel = text(24f, Palette.TEXT, medium = true).apply { gravity = Gravity.CENTER }
